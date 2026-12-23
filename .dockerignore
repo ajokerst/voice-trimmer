@@ -1,0 +1,6 @@
+# Keep recordings and secrets out of the build context.
+.env
+data
+tests
+**/__pycache__
+.git

@@ -1,0 +1,7 @@
+# Words Whisper should expect: names, products, places, jargon.
+# Replace these examples with your own. Lines starting with # are ignored.
+# Only the first 900 characters are used. An empty file turns the hint off.
+# run-bench.ps1 rebuilds the benchmark image, so edits apply on the next run.
+# Do not commit private names to a public repository.
+Contoso, Fabrikam, agenda, action item, follow-up, deadline, budget, invoice,
+quarterly review, roadmap, milestone.

@@ -1,0 +1,62 @@
+services:
+  voice-trimmer:
+    build: .
+    container_name: voice-trimmer
+    restart: unless-stopped
+    environment:
+      DATA_ROOT: /media
+      RETENTION_DAYS: ${RETENTION_DAYS:-7}
+      # --- transcription. An empty WHISPER_LANGUAGE means auto-detect.
+      WHISPER_MODEL: ${WHISPER_MODEL:-large-v3-turbo}
+      WHISPER_DEVICE: ${WHISPER_DEVICE:-auto}
+      WHISPER_COMPUTE: ${WHISPER_COMPUTE:-auto}
+      WHISPER_LANGUAGE: ${WHISPER_LANGUAGE-en}
+      WHISPER_BEAM: ${WHISPER_BEAM:-1}
+      STT_MAX_BYTES: ${STT_MAX_BYTES:-209715200}
+      # --- summarising. host.docker.internal reaches Ollama on the Docker host.
+      OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3.5:4b}
+      # Hand VRAM straight back: Whisper may not fit beside an LLM on a small card.
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-30s}
+      OLLAMA_NUM_CTX: ${OLLAMA_NUM_CTX:-4096}
+      OLLAMA_TIMEOUT: ${OLLAMA_TIMEOUT:-600}
+      SUMMARY_CHUNK_SECONDS: ${SUMMARY_CHUNK_SECONDS:-720}
+      # --- audio problem check (AADD). Set to off to skip it entirely.
+      AUDIO_CHECK: ${AUDIO_CHECK:-on}
+    # The app has no login. It is published on this computer only.
+    ports:
+      - "127.0.0.1:${VOICE_PORT:-8000}:8000"
+    volumes:
+      - type: bind
+        source: ${VOICE_DATA_DIR:-./data}
+        target: /media
+        bind:
+          create_host_path: true
+      # Whisper weights, downloaded once and kept.
+      - whisper-models:/models
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # Optional, only started with "--profile tunnel". Put an authentication policy
+  # (for example Cloudflare Access) on the hostname BEFORE starting it.
+  cloudflared-voice-trimmer:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared-voice-trimmer
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARED_TUNNEL_TOKEN:-}
+    depends_on:
+      voice-trimmer:
+        condition: service_healthy
+
+volumes:
+  whisper-models:
+    name: voice-trimmer-whisper-models

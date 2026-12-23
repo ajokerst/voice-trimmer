@@ -1,0 +1,24 @@
+.env
+.env.*
+!.env.example
+*.env
+# runtime data: recordings, transcripts, database
+data/
+uploads/
+work/
+outputs/
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.log
+*.zip
+*.pem
+*.key
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+.DS_Store
+Thumbs.db
+desktop.ini

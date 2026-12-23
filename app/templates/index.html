@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f5f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171717" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<title>Voice Trimmer</title>
+<link rel="manifest" href="/static/manifest.json">
+<link rel="icon" href="/static/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+<script>
+  /* Apply a saved theme before first paint, so a dark-mode user never sees a
+     white flash. Wrapped: storage can throw in private browsing. */
+  try {
+    var t = localStorage.getItem("vt-theme");
+    if (t === "dark" || t === "light") document.documentElement.setAttribute("data-theme", t);
+  } catch (e) {}
+</script>
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+
+<!-- Icon sprite. Inline so the app needs no icon font and nothing from a CDN. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-audio" viewBox="0 0 24 24"><path d="M2 13a2 2 0 0 0 2-2V7a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0V4a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0v-4a2 2 0 0 1 2-2"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M12 12v9"/><path d="m16 16-4-4-4 4"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect width="14" height="14" x="5" y="5" rx="2"/></symbol>
+    <symbol id="i-scissors" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-text" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><path d="M2 14h4"/><path d="M10 8h4"/><path d="M18 16h4"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 3v18l16-9L5 3Z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  </defs>
+</svg>
+
+<div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+
+<div class="shell">
+  <header class="app-header">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><svg class="icon"><use href="#i-audio"/></svg></span>
+      <div class="brand-text">
+        <h1>Voice Trimmer</h1>
+        <p>Trim long pauses before transcription.</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button id="themeToggle" class="icon-btn" type="button" aria-label="Switch to dark theme" title="Switch theme">
+        <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
+        <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+      </button>
+      <button id="notifyBtn" class="icon-btn" type="button" aria-label="Enable notifications" title="Enable notifications">
+        <svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg>
+        <i class="icon-btn-dot" hidden></i>
+      </button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="side">
+      <section class="card upload-card">
+        <button id="dropzone" class="dropzone" type="button" aria-label="Add recordings. Choose audio files or drop them here.">
+          <span class="dz-icon"><svg class="icon"><use href="#i-upload"/></svg></span>
+          <span class="dz-title">Add recordings</span>
+          <span class="dz-sub"><span class="dz-sub-idle">Tap to choose audio files, or drop them here</span><span class="dz-sub-drag">Release to upload</span></span>
+        </button>
+        <input id="fileInput" type="file" accept="audio/*,.m4a,.aac,.wav,.mp3,.flac,.ogg,.opus" multiple hidden>
+      </section>
+
+      <details class="card settings-card" id="settingsCard">
+        <summary class="settings-summary-row">
+          <span class="section-icon"><svg class="icon"><use href="#i-sliders"/></svg></span>
+          <span class="settings-title">
+            <strong>Cleanup style</strong>
+            <small id="settingsSummary">Meeting · WAV</small>
+          </span>
+          <svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+        </summary>
+
+        <div class="settings-body">
+          <div class="settings-head">
+            <button id="repeatSettingsBtn" class="btn ghost small" type="button" hidden>Use my last settings</button>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label class="field-label" for="preset">Preset</label>
+              <select id="preset" class="field-select">
+                <option value="meeting">Meeting (recommended)</option>
+                <option value="lecture">Lecture: keeps longer pauses</option>
+                <option value="noisy">Noisy room: stronger cleanup</option>
+                <option value="minimal">Minimal: mostly just trim pauses</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="field-label" for="format">Output format</label>
+              <select id="format" class="field-select">
+                <option value="wav">WAV: largest, best for transcription</option>
+                <option value="opus">Opus: smallest, best on mobile data</option>
+                <option value="m4a">M4A: small, good quality</option>
+                <option value="mp3">MP3: small, plays anywhere</option>
+              </select>
+            </div>
+          </div>
+          <p class="hint-text" id="formatHint"></p>
+
+          <h3 class="group-title">Audio cleanup</h3>
+          <div class="switch-list">
+            <label class="switch-row">
+              <span class="switch-text"><strong>Clean background noise</strong><small>Reduces steady sounds like fans or air conditioning.</small></span>
+              <span class="switch-track"><input id="noise" type="checkbox" checked><i></i></span>
+            </label>
+            <label class="switch-row">
+              <span class="switch-text"><strong>Reduce rumble</strong><small>Removes low booms from HVAC, traffic, and desk bumps.</small></span>
+              <span class="switch-track"><input id="rumble" type="checkbox" checked><i></i></span>
+            </label>
+            <label class="switch-row">
+              <span class="switch-text"><strong>Reduce hiss</strong><small>Softens high fizzy noise and harsh sharp sounds.</small></span>
+              <span class="switch-track"><input id="hiss" type="checkbox"><i></i></span>
+            </label>
+            <label class="switch-row">
+              <span class="switch-text"><strong>Make voices easier to hear</strong><small>Clearer quiet speakers, more even volume.</small></span>
+              <span class="switch-track"><input id="clarity" type="checkbox" checked><i></i></span>
+            </label>
+          </div>
+
+          <h3 class="group-title">Finding pauses</h3>
+          <div class="switch-list">
+            <label class="switch-row">
+              <span class="switch-text"><strong>Find the silence level automatically</strong><small>Measures your recording and picks the level itself. Needed for phone recordings, where background noise sits above the preset levels. Leave this on.</small></span>
+              <span class="switch-track"><input id="autoThreshold" type="checkbox" checked><i></i></span>
+            </label>
+            <label class="switch-row">
+              <span class="switch-text"><strong>Auto-split at long breaks</strong><small>Separate files when a removed break is 20s or longer.</small></span>
+              <span class="switch-track"><input id="autoSplit" type="checkbox"><i></i></span>
+            </label>
+          </div>
+        </div>
+      </details>
+    </aside>
+
+    <main class="main">
+      <section class="jobs-section" aria-labelledby="jobsHeading">
+        <div class="jobs-toolbar">
+          <div>
+            <h2 id="jobsHeading">Recordings</h2>
+            <p class="library-stats" id="libraryStats">Loading library size...</p>
+          </div>
+          <div class="toolbar-actions">
+            <button id="selectModeBtn" class="btn ghost small" type="button">Select</button>
+            <button id="deleteSelectedBtn" class="btn danger small" type="button" hidden>Delete selected</button>
+          </div>
+        </div>
+        <div id="jobs" class="jobs-list">
+          <div class="empty-state">
+            <span class="empty-glyph"><svg class="icon"><use href="#i-audio"/></svg></span>
+            <p class="empty-title">No recordings yet</p>
+            <p class="hint-text">Add an audio file to scan it for pauses.</p>
+          </div>
+        </div>
+      </section>
+      <p class="kbd-hint">Shortcuts: <kbd>A</kbd> add a recording, <kbd>+</kbd> <kbd>-</kbd> zoom the waveform, <kbd>Esc</kbd> deselect a section.</p>
+    </main>
+  </div>
+</div>
+
+<template id="jobTemplate">
+  <article class="job" data-job-card data-status="">
+    <div class="job-select" hidden><input type="checkbox" class="job-checkbox" aria-label="Select this recording"></div>
+
+    <button class="job-summary" type="button" aria-expanded="false">
+      <span class="job-glyph" aria-hidden="true"><svg class="icon"><use href="#i-audio"/></svg></span>
+      <span class="job-summary-text">
+        <span class="job-name"></span>
+        <span class="job-meta"></span>
+        <span class="job-stage"></span>
+      </span>
+      <span class="job-status-pill"><i class="pill-dot"></i><span class="pill-label"></span></span>
+      <svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+    </button>
+
+    <div class="job-progress-wrap">
+      <div class="progress-track"><div class="progress-fill"></div></div>
+      <span class="progress-pct"></span>
+    </div>
+
+    <div class="job-body" hidden>
+      <div class="upload-meta" hidden>
+        <p class="upload-line"></p>
+        <div class="upload-actions">
+          <button class="btn secondary small retry-btn" type="button" hidden>Retry now</button>
+          <button class="btn danger small cancel-upload-btn" type="button" hidden>Cancel upload</button>
+        </div>
+      </div>
+
+      <div class="job-hero" hidden>
+        <div class="hero-number"></div>
+        <p class="hero-sub"></p>
+        <div class="hero-bar" aria-hidden="true"><i></i></div>
+      </div>
+
+      <p class="error-box" role="alert" hidden></p>
+
+      <div class="primary-actions">
+        <button class="btn primary block process-btn" type="button" hidden><svg class="icon"><use href="#i-scissors"/></svg><span class="btn-label">Process full recording</span></button>
+        <button class="btn primary block download-btn" type="button" hidden><svg class="icon"><use href="#i-download"/></svg><span class="btn-label">Download output</span></button>
+        <button class="btn danger block cancel-job-btn" type="button" hidden><svg class="icon"><use href="#i-stop"/></svg><span class="cancel-label">Stop this scan</span></button>
+      </div>
+
+      <div class="download-progress-wrap" hidden>
+        <div class="progress-track"><div class="progress-fill"></div></div>
+        <span class="download-pct"></span>
+      </div>
+
+      <details class="job-details">
+        <summary class="details-summary"><span>Details and manual edits</span><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+
+        <div class="quality-report" hidden></div>
+        <div class="metadata-grid"></div>
+        <div class="summary-line"></div>
+
+        <div class="wave-section" hidden>
+          <audio class="wave-audio" preload="none"></audio>
+          <div class="section-head">
+            <h4>Pauses</h4>
+            <div class="zoom-row" role="group" aria-label="Waveform zoom">
+              <button class="icon-btn small play-toggle" type="button" aria-label="Play the original recording" title="Play/pause">
+                <svg class="icon icon-play" aria-hidden="true"><use href="#i-play"/></svg>
+                <svg class="icon icon-pause" aria-hidden="true"><use href="#i-pause"/></svg>
+              </button>
+              <span class="play-time" aria-hidden="true">0:00</span>
+              <button class="icon-btn small zoom-out" type="button" aria-label="Zoom out" title="Zoom out"><svg class="icon"><use href="#i-minus"/></svg></button>
+              <button class="icon-btn small zoom-in" type="button" aria-label="Zoom in" title="Zoom in"><svg class="icon"><use href="#i-plus"/></svg></button>
+              <button class="icon-btn small reset-regions" type="button" aria-label="Reset all sections to the scan result" title="Reset sections"><svg class="icon"><use href="#i-rotate"/></svg></button>
+            </div>
+          </div>
+          <p class="hint-text">Tap a coloured section to hear it and choose whether to keep or remove it. Tap the time ruler to play from anywhere.</p>
+          <div class="wave-scroll">
+            <div class="wave-canvas">
+              <img class="wave-image" alt="Waveform of the recording">
+              <div class="regions"></div>
+              <div class="playhead" hidden></div>
+              <div class="wave-ruler" aria-hidden="true"></div>
+            </div>
+          </div>
+          <div class="legend">
+            <span class="legend-item"><i class="dot red"></i>Removed</span>
+            <span class="legend-item"><i class="dot green"></i>Kept</span>
+          </div>
+          <div class="region-inspector" hidden>
+            <p class="region-info"></p>
+            <div class="region-buttons">
+              <button class="icon-btn small preview-region" type="button" aria-label="Play this section"><svg class="icon"><use href="#i-play"/></svg></button>
+              <div class="segmented region-actions" role="group" aria-label="What to do with this section">
+                <button class="seg remove-region" type="button" aria-pressed="false">Remove</button>
+                <button class="seg keep-region" type="button" aria-pressed="false">Keep</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rescan-row" hidden>
+          <h4 class="detail-title">Re-scan for pauses</h4>
+          <p class="hint-text">If too little (or too much) is being removed, adjust these and scan again. The threshold is how quiet counts as silence: closer to zero removes more.</p>
+          <div class="rescan-inputs">
+            <label class="rescan-field">
+              <span>Threshold (dB)</span>
+              <input type="number" class="rescan-threshold field-select" step="1" min="-90" max="-5" value="-50" inputmode="numeric">
+            </label>
+            <label class="rescan-field">
+              <span>Min pause (s)</span>
+              <input type="number" class="rescan-min-silence field-select" step="0.1" min="0.2" max="60" value="2" inputmode="decimal">
+            </label>
+          </div>
+          <div class="rescan-actions">
+            <button class="btn secondary small suggest-btn" type="button">Measure and suggest</button>
+            <button class="btn secondary small rescan-btn" type="button"><svg class="icon"><use href="#i-rotate"/></svg><span class="btn-label">Re-scan with these settings</span></button>
+          </div>
+          <div class="threshold-ladder" hidden></div>
+        </div>
+
+        <div class="rename-row" hidden>
+          <label class="detail-title" for="renameInput">Save as</label>
+          <input type="text" id="renameInput" class="rename-input field-select">
+          <p class="hint-text download-estimate"></p>
+        </div>
+      </details>
+
+      <div class="transcript-row" hidden>
+        <div class="section-head">
+          <h4>Transcript</h4>
+        </div>
+        <div class="transcript-actions">
+          <button class="btn secondary small transcribe-btn" type="button"><svg class="icon"><use href="#i-text"/></svg><span class="btn-label">Transcribe</span></button>
+          <button class="btn secondary small transcribe-speakers-btn" type="button" hidden><svg class="icon"><use href="#i-users"/></svg><span class="btn-label">Transcribe with speakers</span></button>
+          <button class="btn secondary small label-speakers-btn" type="button" hidden><svg class="icon"><use href="#i-users"/></svg><span class="btn-label">Add speaker labels</span></button>
+          <button class="btn secondary small summarize-btn" type="button" hidden><svg class="icon"><use href="#i-list"/></svg><span class="btn-label">Summarise</span></button>
+        </div>
+        <p class="hint-text transcript-note"></p>
+        <p class="hint-text unreadable-note" hidden>FFmpeg could not read this recording's audio, so transcription isn't offered. Try re-exporting from the original source, or delete this recording.</p>
+
+        <div class="info-banner speaker-banner" role="status" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
+          <div><strong class="sb-title"></strong><p class="sb-text"></p></div>
+        </div>
+
+        <div class="info-banner summary-banner" role="status" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
+          <div><strong class="sb-title"></strong><p class="sb-text"></p></div>
+        </div>
+
+        <div class="transcript-out" hidden>
+          <div class="segmented transcript-tabs" role="tablist" aria-label="Transcript view">
+            <button class="seg tab-summary" type="button" role="tab" aria-selected="false">Summary</button>
+            <button class="seg tab-transcript" type="button" role="tab" aria-selected="false">Transcript</button>
+          </div>
+          <div class="transcript-pane summary-pane" role="tabpanel"></div>
+          <div class="transcript-pane text-pane" role="tabpanel" hidden></div>
+          <div class="transcript-downloads"></div>
+        </div>
+      </div>
+
+      <div class="job-actions">
+        <button class="btn ghost small copy-link-btn" type="button" hidden><svg class="icon"><use href="#i-link"/></svg>Copy link</button>
+        <button class="btn danger small delete-btn" type="button"><svg class="icon"><use href="#i-trash"/></svg>Delete</button>
+      </div>
+    </div>
+  </article>
+</template>
+
+<script src="/static/db.js"></script>
+<script src="/static/uploader.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
