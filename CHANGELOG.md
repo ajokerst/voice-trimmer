@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.1 - 2026-12-24
 
 - The Docker image builds again. The audio check got a torchvision that did not
   match its CPU-only torch.

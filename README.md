@@ -5,6 +5,10 @@ transcribes them with faster-whisper, and can label speakers and write summaries
 with a local Ollama model. It is for people who record meetings, calls, lectures
 or voice memos and want to process them on their own computer.
 
+![A sample recording with the pauses that will be cut marked in red](docs/screenshots/app.png)
+
+*Sample recording.*
+
 ## Security: read this first
 
 **The app has no login, password or user accounts.** Anyone who can reach it can
