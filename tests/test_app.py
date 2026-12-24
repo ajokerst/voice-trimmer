@@ -169,3 +169,41 @@ def test_pages_and_service_worker():
     assert client.get("/").status_code == 200
     r = client.get("/service-worker.js")
     assert r.status_code == 200 and "javascript" in r.headers["content-type"]
+
+
+@needs_ffmpeg
+def test_restarts_do_not_take_away_a_finished_download(tmp_path):
+    job_id = upload(tmp_path)
+    main.analyze_job(main.get_job(job_id))
+    export(job_id)
+    for _ in range(main.MAX_INTERRUPTS):
+        main.update_job(job_id, status="transcribing")
+        main.recover_interrupted_jobs()
+        assert main.get_job(job_id)["status"] == "queued_transcription"
+    main.update_job(job_id, status="transcribing")
+    main.recover_interrupted_jobs()
+    job = main.get_job(job_id)
+    assert job["status"] == "complete" and "interrupted" in job["error"]
+    assert client.get(f"/api/jobs/{job_id}/download").status_code == 200
+
+
+@needs_ffmpeg
+def test_a_finished_step_resets_the_interrupt_count(tmp_path, monkeypatch):
+    job_id = upload(tmp_path)
+    main.analyze_job(main.get_job(job_id))
+    export(job_id)
+    main.update_job(job_id, status="summarizing", interrupt_count=2)
+    monkeypatch.setattr(main.summarize, "summarize_segments", lambda *a, **k: {"summary": "hi"})
+    main.summarize_job(main.get_job(job_id))
+    with main.db() as con:
+        assert con.execute("SELECT interrupt_count FROM jobs WHERE id=?", (job_id,)).fetchone()[0] == 0
+
+
+@needs_ffmpeg
+def test_completing_an_upload_twice_gives_one_job(tmp_path):
+    job_id = upload(tmp_path)
+    before = len(client.get("/api/jobs").json()["jobs"])
+    again = client.post(f"/api/uploads/{job_id}/complete")
+    assert again.status_code == 200 and again.json()["job_id"] == job_id
+    assert len(client.get("/api/jobs").json()["jobs"]) == before
+    assert client.get(f"/api/uploads/{job_id}/status").json()["status"] == "complete"

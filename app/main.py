@@ -828,7 +828,7 @@ def transcribe_job(job):
         update_job(job["id"], status="transcribing", stage="Labelling speakers", progress=2)
         result = transcribe.relabel_speakers(old, progress_cb=cb, cancel_cb=active_cancelled)
         update_job(job["id"], status=done_status, stage="Speaker labels ready", progress=100,
-                   transcript=result, error=None)
+                   transcript=result, error=None, interrupt_count=0)
         return result
 
     source, keeps = None, None
@@ -856,7 +856,7 @@ def transcribe_job(job):
 
     result["source"] = "trimmed output" if keeps else "original recording"
     update_job(job["id"], status=done_status, stage="Transcript ready", progress=100,
-               transcript=result, error=None)
+               transcript=result, error=None, interrupt_count=0)
     return result
 
 def summarize_job(job):
@@ -892,10 +892,11 @@ def summarize_job(job):
         raise
     except Exception as e:
         update_job(job["id"], status=done_status, stage="Transcript ready",
-                   progress=100, summary_error=str(e))
+                   progress=100, summary_error=str(e), interrupt_count=0)
         return None
     update_job(job["id"], status=done_status,
-               stage="Summary ready", progress=100, summary=result, summary_error=None, error=None)
+               stage="Summary ready", progress=100, summary=result, summary_error=None, error=None,
+               interrupt_count=0)
     return result
 
 TEXT_STATUSES = ("queued_transcription", "transcribing", "queued_summary", "summarizing")
@@ -908,7 +909,8 @@ def settle_stopped(job, stage, error=None):
     recording must leave it "complete": otherwise its download disappears and
     the retention sweep never removes it."""
     if job["status"] in TEXT_STATUSES and has_output(job):
-        update_job(job["id"], status="complete", stage=stage, progress=100, error=error)
+        update_job(job["id"], status="complete", stage=stage, progress=100, error=error,
+                   interrupt_count=0)
     else:
         update_job(job["id"], status="failed" if error else "cancelled", stage=stage,
                    progress=0, error=error)
@@ -1020,12 +1022,21 @@ def recover_interrupted_jobs():
     requeued, given_up = [], []
     with db() as con:
         rows = con.execute(
-            "SELECT id, status, interrupt_count, original_name FROM jobs "
+            "SELECT id, status, interrupt_count, original_name, output_path FROM jobs "
             "WHERE status IN ('analyzing','processing','transcribing','summarizing')"
         ).fetchall()
         for row in rows:
             count = int(row["interrupt_count"] or 0) + 1
-            if count > MAX_INTERRUPTS:
+            if count > MAX_INTERRUPTS and row["status"] in TEXT_STATUSES and has_output(dict(row)):
+                # The recording itself is finished; only the text step gave up.
+                con.execute(
+                    "UPDATE jobs SET status='complete', stage='Interrupted by a restart', progress=100, "
+                    "error=?, interrupt_count=0, updated_at=? WHERE id=?",
+                    ("The last step was interrupted by a restart " + str(count) + " times, so it was not "
+                     "retried again. The recording itself is ready.", now_iso(), row["id"]),
+                )
+                given_up.append(row["id"])
+            elif count > MAX_INTERRUPTS:
                 con.execute(
                     "UPDATE jobs SET status='failed', stage='Interrupted by a restart', progress=0, "
                     "error=?, interrupt_count=?, updated_at=? WHERE id=?",
@@ -1168,12 +1179,25 @@ async def upload_chunk(upload_id: str, chunk_index: int, request: Request):
     (work_dir / (str(chunk_index).zfill(8) + ".part")).write_bytes(body)
     return {"ok": True, "chunk_index": chunk_index, "received_bytes": len(body)}
 
+# A client that never got the reply asks again, perhaps while the first request
+# is still joining the chunks.
+COMPLETE_LOCK = threading.Lock()
+
 @app.post("/api/uploads/{upload_id}/complete")
 def complete_upload(upload_id: str):
+    with COMPLETE_LOCK:
+        return finish_upload(upload_id)
+
+def finish_upload(upload_id):
     work_dir = upload_dir(upload_id)
     with db() as con:
         row = con.execute("SELECT * FROM uploads WHERE id=?", (upload_id,)).fetchone()
     if not row:
+        raise HTTPException(404, "Upload session not found.")
+    if row["status"] == "complete":
+        with db() as con:
+            if con.execute("SELECT 1 FROM jobs WHERE id=?", (upload_id,)).fetchone():
+                return {"job_id": upload_id}
         raise HTTPException(404, "Upload session not found.")
     parts = sorted(work_dir.glob("*.part"))
     if len(parts) != row["total_chunks"]:
@@ -1183,7 +1207,7 @@ def complete_upload(upload_id: str):
 
     settings = json.loads(row["settings_json"])
     ext = safe_ext(row["name"])
-    job_id = uuid.uuid4().hex
+    job_id = upload_id
     final_path = UPLOADS / (job_id + ext)
     with final_path.open("wb") as out:
         for p in parts:

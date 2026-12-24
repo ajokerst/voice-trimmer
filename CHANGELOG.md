@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- A finished recording keeps its download when a transcription or summary is
+  interrupted by restarts more than twice. Interruptions are now counted per
+  step instead of adding up over the life of the recording.
+- If the reply to the end of an upload gets lost, trying again returns the same
+  recording instead of uploading everything again and creating a duplicate.
+
 ## 1.0.0 - 2026-12-23
 
 First public version.

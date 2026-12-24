@@ -111,6 +111,8 @@ class ResumableUpload extends EventTarget {
         const statusRes = await fetch("/api/uploads/" + this.uploadId + "/status");
         if (statusRes.ok) {
           const data = await statusRes.json();
+          // Finished earlier, but the reply never arrived: just ask for the result.
+          if (data.status === "complete") return this.finish();
           this.completedChunks = new Set(data.received_chunks);
           this.emit("resumed", { completed: this.completedChunks.size, total: this.totalChunks });
         } else {
