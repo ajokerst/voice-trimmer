@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The Docker image builds again. The audio check got a torchvision that did not
+  match its CPU-only torch.
 - A finished recording keeps its download when a transcription or summary is
   interrupted by restarts more than twice. Interruptions are now counted per
   step instead of adding up over the life of the recording.
